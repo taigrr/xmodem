@@ -1448,3 +1448,51 @@ func TestSendPacketShortWrite(t *testing.T) {
 		}
 	}
 }
+
+// destinationWriter simulates a sink that cannot accept a complete block.
+type destinationWriter struct {
+	count int
+	err   error
+	calls int
+}
+
+func (writer *destinationWriter) Write(data []byte) (int, error) {
+	writer.calls++
+	return writer.count, writer.err
+}
+
+func TestReceiveDestinationWriteFailure(t *testing.T) {
+	sinkError := errors.New("destination unavailable")
+	for _, test := range []struct {
+		name     string
+		count    int
+		writeErr error
+		wantErr  error
+	}{
+		{"zero progress", 0, nil, io.ErrShortWrite},
+		{"partial write", 64, nil, io.ErrShortWrite},
+		{"partial with error", 64, sinkError, sinkError},
+		{"full count with error", 128, sinkError, sinkError},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			port := newMockPort()
+			data := bytes.Repeat([]byte{0x42}, 128)
+			port.readBuf.Write(buildBlock(SOH, 1, data, true))
+			port.readBuf.Write([]byte{EOT, EOT})
+			writer := &destinationWriter{count: test.count, err: test.writeErr}
+			err := NewWithReadWriter(port).Receive(writer)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("Receive error = %v, want %v", err, test.wantErr)
+			}
+			if writer.calls != 1 {
+				t.Errorf("destination writes = %d, want 1", writer.calls)
+			}
+			if want := []byte{CRC, CAN, CAN}; !bytes.Equal(port.writeBuf.Bytes(), want) {
+				t.Errorf("control bytes = %v, want abort without ACK: %v", port.writeBuf.Bytes(), want)
+			}
+			if port.readBuf.Len() != 2 {
+				t.Error("consumed more input after destination failure")
+			}
+		})
+	}
+}
