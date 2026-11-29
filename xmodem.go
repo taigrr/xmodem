@@ -644,7 +644,11 @@ mainLoop:
 					return err
 				}
 			} else {
-				if _, err := w.Write(data); err != nil {
+				written, err := w.Write(data)
+				if err == nil && written != len(data) {
+					err = io.ErrShortWrite
+				}
+				if err != nil {
 					log.Errorf("Error writing received data: %v", err)
 					x.Abort()
 					return err
