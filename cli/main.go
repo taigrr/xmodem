@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"os"
 
-	"github.com/taigrr/log-socket/log"
+	"github.com/taigrr/log-socket/v2/log"
 	"github.com/taigrr/xmodem"
 )
 

@@ -9,7 +9,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/taigrr/log-socket/log"
+	"github.com/taigrr/log-socket/v2/log"
 	"github.com/tarm/serial"
 
 	"github.com/taigrr/xmodem/crc16"
