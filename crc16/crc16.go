@@ -1,6 +1,6 @@
 package crc16
 
-// calculated by Mark G. Mendel, Network Systems Corporation
+// CRCTable was calculated by Mark G. Mendel, Network Systems Corporation
 var CRCTable = []uint16{
 	0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50a5, 0x60c6, 0x70e7, 0x8108,
 	0x9129, 0xa14a, 0xb16b, 0xc18c, 0xd1ad, 0xe1ce, 0xf1ef, 0x1231, 0x0210,
@@ -41,7 +41,7 @@ func CRC(data []byte, crc uint16) uint16 {
 	return crc & 0xffff
 }
 
-// helper function to calculate CRC of a string
+// CRCString is a helper function to calculate CRC of a string
 func CRCString(data string, crc uint16) uint16 {
 	return CRC([]byte(data), crc)
 }

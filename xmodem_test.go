@@ -516,7 +516,7 @@ func TestSendSequenceWraps(t *testing.T) {
 
 	// 256 blocks to test sequence wrap-around
 	mock.readBuf.WriteByte(CRC)
-	for i := 0; i < 256; i++ {
+	for range 256 {
 		mock.readBuf.WriteByte(ACK)
 	}
 	mock.readBuf.WriteByte(ACK) // EOT ACK
@@ -1386,7 +1386,7 @@ func TestReceiveCRCFallbackOnGarbage(t *testing.T) {
 	xm.Mode = XModeCRC
 
 	// crcHandshakeAttempts garbage bytes, then a valid checksum-mode transfer.
-	for i := 0; i < crcHandshakeAttempts; i++ {
+	for range crcHandshakeAttempts {
 		mock.readBuf.WriteByte(0x00)
 	}
 	data := bytes.Repeat([]byte{0x6D}, 128)
@@ -1492,5 +1492,99 @@ func TestReadFullTruncatedWithEOF(t *testing.T) {
 	modem := NewWithReadWriter(port)
 	if err := modem.readFull(make([]byte, 2)); !errors.Is(err, io.EOF) {
 		t.Fatalf("incomplete read must preserve terminal error, got %v", err)
+	}
+}
+
+// destinationWriter simulates a sink that cannot accept a complete block.
+type destinationWriter struct {
+	count int
+	err   error
+	calls int
+}
+
+func (writer *destinationWriter) Write(data []byte) (int, error) {
+	writer.calls++
+	return writer.count, writer.err
+}
+
+func TestReceiveDestinationWriteFailure(t *testing.T) {
+	sinkError := errors.New("destination unavailable")
+	for _, test := range []struct {
+		name     string
+		count    int
+		writeErr error
+		wantErr  error
+	}{
+		{"zero progress", 0, nil, io.ErrShortWrite},
+		{"partial write", 64, nil, io.ErrShortWrite},
+		{"partial with error", 64, sinkError, sinkError},
+		{"full count with error", 128, sinkError, sinkError},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			port := newMockPort()
+			data := bytes.Repeat([]byte{0x42}, 128)
+			port.readBuf.Write(buildBlock(SOH, 1, data, true))
+			port.readBuf.Write([]byte{EOT, EOT})
+			writer := &destinationWriter{count: test.count, err: test.writeErr}
+			err := NewWithReadWriter(port).Receive(writer)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("Receive error = %v, want %v", err, test.wantErr)
+			}
+			if writer.calls != 1 {
+				t.Errorf("destination writes = %d, want 1", writer.calls)
+			}
+			if want := []byte{CRC, CAN, CAN}; !bytes.Equal(port.writeBuf.Bytes(), want) {
+				t.Errorf("control bytes = %v, want abort without ACK: %v", port.writeBuf.Bytes(), want)
+			}
+			if port.readBuf.Len() != 2 {
+				t.Error("consumed more input after destination failure")
+			}
+		})
+	}
+}
+
+// timeoutPort returns a byte together with a non-EOF error.
+type timeoutPort struct {
+	*mockPort
+}
+
+var errPortTimeout = errors.New("port timeout")
+
+func (port *timeoutPort) Read(buf []byte) (int, error) {
+	count, err := port.mockPort.Read(buf)
+	if count > 0 {
+		return count, errPortTimeout
+	}
+	return count, err
+}
+
+func TestReadByteWithNonEOFError(t *testing.T) {
+	port := &timeoutPort{newMockPort()}
+	port.readBuf.WriteByte(ACK)
+	got, err := NewWithReadWriter(port).readByte()
+	if err != nil || got != ACK {
+		t.Fatalf("readByte = %v, %v; want ACK, nil", got, err)
+	}
+}
+
+// badCountPort reports an impossible byte count.
+type badCountPort struct {
+	*mockPort
+	count int
+}
+
+func (port *badCountPort) Read(buf []byte) (int, error) {
+	return port.count, nil
+}
+
+func TestReadInvalidCount(t *testing.T) {
+	for _, count := range []int{-1, 3} {
+		modem := NewWithReadWriter(&badCountPort{newMockPort(), count})
+		if err := modem.readFull(make([]byte, 2)); !errors.Is(err, io.ErrShortBuffer) {
+			t.Errorf("readFull count=%d: got %v, want ErrShortBuffer", count, err)
+		}
+		if _, err := modem.readByte(); !errors.Is(err, io.ErrShortBuffer) {
+			t.Errorf("readByte count=%d: got %v, want ErrShortBuffer", count, err)
+		}
 	}
 }

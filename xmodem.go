@@ -333,19 +333,21 @@ protocolSniff:
 }
 
 func (x Xmodem) readByte() (byte, error) {
-	buf := make([]byte, 1)
-	n, err := x.port.Read(buf)
-	// io.Reader may return valid data and an error in the same call.
-	if n > 0 {
+	var buf [1]byte
+	n, err := x.port.Read(buf[:])
+	// io.Reader may return valid data and an error in the same call. The
+	// error is dropped here and relies on the reader reporting it again on
+	// the next call, as conforming readers do for terminal errors.
+	if n == 1 {
 		return buf[0], nil
+	}
+	if n < 0 || n > 1 {
+		return 0, io.ErrShortBuffer
 	}
 	if err != nil {
 		return 0, err
 	}
-	if n == 0 {
-		return 0, io.ErrNoProgress
-	}
-	return buf[0], nil
+	return 0, io.ErrNoProgress
 }
 
 // readFull reads exactly len(buf) bytes from the port, retrying partial reads.
@@ -353,6 +355,9 @@ func (x Xmodem) readFull(buf []byte) error {
 	offset := 0
 	for offset < len(buf) {
 		n, err := x.port.Read(buf[offset:])
+		if n < 0 || n > len(buf)-offset {
+			return io.ErrShortBuffer
+		}
 		offset += n
 		// A terminal error does not invalidate a completed read.
 		if offset == len(buf) {
@@ -652,7 +657,11 @@ mainLoop:
 					return err
 				}
 			} else {
-				if _, err := w.Write(data); err != nil {
+				written, err := w.Write(data)
+				if err == nil && written != len(data) {
+					err = io.ErrShortWrite
+				}
+				if err != nil {
 					log.Errorf("Error writing received data: %v", err)
 					x.Abort()
 					return err
