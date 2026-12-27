@@ -26,7 +26,7 @@ func bitwiseCRC(data []byte, seed uint16) uint16 {
 	checksum := seed
 	for _, value := range data {
 		checksum ^= uint16(value) << 8
-		for bit := 0; bit < 8; bit++ {
+		for range 8 {
 			if checksum&0x8000 != 0 {
 				checksum = checksum<<1 ^ polynomial
 			} else {
