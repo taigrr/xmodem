@@ -1,5 +1,5 @@
-github.com/taigrr/log-socket v1.0.6 h1:vCuOUUCysp6imSABY3RnVWtt1IZ0UTblTVLJYs0NaJE=
-github.com/taigrr/log-socket v1.0.6/go.mod h1:dD/8yDyxbmgTd1qFBpQXusDRIGC04qIYHotgsTXoEfQ=
+github.com/taigrr/log-socket/v2 v2.6.1 h1:6OEG7TAxegSXpYgOnutNpVPSYFPchf1mOwStHCdYjhY=
+github.com/taigrr/log-socket/v2 v2.6.1/go.mod h1:snu0X1SXmcBya/HVD3nO4JZqEZM7AaMRoAfbAZgvfrA=
 github.com/tarm/serial v0.0.0-20180830185346-98f6abe2eb07 h1:UyzmZLoiDWMRywV4DUYb9Fbt8uiOSooupjTq10vpvnU=
 github.com/tarm/serial v0.0.0-20180830185346-98f6abe2eb07/go.mod h1:kDXzergiv9cbyO7IOYJZWg1U88JhDg3PB6klq9Hg2pA=
 golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=
